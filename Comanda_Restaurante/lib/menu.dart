@@ -1,6 +1,8 @@
 // Menu principal em grade (2 colunas).
 import 'package:material_ui/material_ui.dart';
 
+import 'cadastro_produto.dart';
+import 'login.dart';
 import 'tema.dart';
 
 class MenuPrincipal extends StatelessWidget {
@@ -9,7 +11,21 @@ class MenuPrincipal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Menu Principal')),
+      appBar: AppBar(
+        title: const Text('Menu Principal'),
+        actions: [
+          IconButton(
+            tooltip: 'Sair',
+            icon: const Icon(Icons.logout),
+            onPressed: () {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const TelaLogin()),
+              );
+            },
+          ),
+        ],
+      ),
       body: GridView.count(
         crossAxisCount: 2,
         padding: const EdgeInsets.all(16),
@@ -25,7 +41,7 @@ class MenuPrincipal extends StatelessWidget {
           botao(context, 'Buscar Mesa', Icons.search, verde,
               const EmBreve('Buscar Mesa')),
           botao(context, 'Produtos', Icons.fastfood, azul,
-              const EmBreve('Produtos')),
+              const CadastroProduto()),
         ],
       ),
     );

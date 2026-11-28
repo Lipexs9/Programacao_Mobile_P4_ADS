@@ -1,8 +1,8 @@
-// Ponto de partida: abre o banco e depois mostra o menu.
+// Ponto de partida: abre o banco e depois mostra o login.
 import 'package:material_ui/material_ui.dart';
 
 import 'banco.dart';
-import 'menu.dart';
+import 'login.dart';
 import 'tema.dart';
 
 Future<void> main() async {
@@ -13,7 +13,7 @@ Future<void> main() async {
       title: 'Comanda',
       debugShowCheckedModeBanner: false,
       theme: tema,
-      home: const MenuPrincipal(),
+      home: const TelaLogin(),
     ),
   );
 }
