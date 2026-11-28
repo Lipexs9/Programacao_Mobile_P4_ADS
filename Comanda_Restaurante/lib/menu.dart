@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'cadastro_produto.dart';
+import 'comandar.dart';
 import 'login.dart';
 import 'tema.dart';
 
@@ -35,7 +36,7 @@ class MenuPrincipal extends StatelessWidget {
         children: [
           // Cada colega troca o "EmBreve" pela tela dele.
           botao(context, 'Comandar', Icons.restaurant_menu, azul,
-              const EmBreve('Comandar')),
+              const TelaComandar()),
           botao(context, 'Comandas Abertas', Icons.receipt_long, verde,
               const EmBreve('Comandas Abertas')),
           botao(context, 'Buscar Mesa', Icons.search, verde,
