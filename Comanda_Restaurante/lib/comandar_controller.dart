@@ -1,53 +1,72 @@
-
-import 'package:flutter/foundation.dart'; 
+import 'package:flutter/foundation.dart';
 
 import 'banco.dart';
 import 'modelos.dart';
-
 
 String formatarReais(int centavos) {
   final reais = centavos / 100;
   return 'R\$ ${reais.toStringAsFixed(2).replaceAll('.', ',')}';
 }
 
+enum StatusAbertura { criada, continuada, comandaEmOutraMesa }
+
+class ResultadoAbertura {
+  final StatusAbertura status;
+  final int? mesaAtual;
+  ResultadoAbertura(this.status, {this.mesaAtual});
+}
+
 class ComandarController extends ChangeNotifier {
-  // Número da comanda no Hive (a "chave" da caixa). Começa em 0.
+  // Número específico da comanda no Hive (a "chave" da caixa).
   int? _numero;
 
   // A comanda em si, carregada na memória.
   Comanda? _comanda;
 
-  // Os "getters" deixam as telas LER esses valores, mas não trocar à mão.
   int? get numero => _numero;
   Comanda? get comanda => _comanda;
 
-  // Quantas unidades (somando todos os itens) já foram lançadas.
   int get totalDeUnidades =>
       _comanda?.itens.fold<int>(0, (soma, item) => soma + item.quantidade) ??
       0;
 
- 
-  Future<bool> abrirComanda(int mesa) async {
-   
-    for (final chave in Banco.comandas.keys) {
-      final existente = Comanda.deMapa(Banco.comandas.get(chave)!);
-      if (existente.aberta && existente.mesa == mesa) {
-        _numero = chave as int;
-        _comanda = existente;
-        notifyListeners();
-        return true;
+  // Abre uma comanda com número específico vinculada a uma mesa.
+  // Permite várias comandas abertas na mesma mesa.
+  Future<ResultadoAbertura> abrirComanda({
+    required int numeroComanda,
+    required int mesa,
+  }) async {
+    final mapaExistente = Banco.comandas.get(numeroComanda);
+
+    if (mapaExistente != null) {
+      final existente = Comanda.deMapa(mapaExistente);
+
+      // Se a comanda já está aberta:
+      if (existente.aberta) {
+        // Se for na mesma mesa, continua lançando itens nela.
+        if (existente.mesa == mesa) {
+          _numero = numeroComanda;
+          _comanda = existente;
+          notifyListeners();
+          return ResultadoAbertura(StatusAbertura.continuada);
+        } else {
+          // Impede usar o mesmo número de comanda em duas mesas ao mesmo tempo.
+          return ResultadoAbertura(
+            StatusAbertura.comandaEmOutraMesa,
+            mesaAtual: existente.mesa,
+          );
+        }
       }
     }
 
-    // Não achou: cria uma comanda nova ligada à mesa.
+    // Não existe ou já foi fechada anteriormente: cria uma nova com o número escolhido.
     final nova = Comanda(mesa: mesa);
-    // add() salva e devolve o número da comanda.
-    _numero = await Banco.comandas.add(nova.paraMapa());
+    await Banco.comandas.put(numeroComanda, nova.paraMapa());
+    _numero = numeroComanda;
     _comanda = nova;
     notifyListeners();
-    return false;
+    return ResultadoAbertura(StatusAbertura.criada);
   }
-
 
   List<String> subgrupos() {
     final nomes = <String>{};
@@ -64,7 +83,6 @@ class ComandarController extends ChangeNotifier {
         .toList();
   }
 
-  
   int quantidadeDe(Produto produto) {
     final c = _comanda;
     if (c == null) return 0;
@@ -76,13 +94,11 @@ class ComandarController extends ChangeNotifier {
     return 0;
   }
 
-  
   Future<void> adicionarProduto(Produto produto) async {
     final c = _comanda;
     final n = _numero;
     if (c == null || n == null) return;
 
-    
     final posicao = c.itens.indexWhere(
       (item) => item.nomeProduto == produto.nome && item.preco == produto.preco,
     );
@@ -92,7 +108,7 @@ class ComandarController extends ChangeNotifier {
       c.itens.add(ItemComanda(nomeProduto: produto.nome, preco: produto.preco));
     }
 
-    notifyListeners(); 
-    await Banco.comandas.put(n, c.paraMapa()); 
+    notifyListeners();
+    await Banco.comandas.put(n, c.paraMapa());
   }
 }

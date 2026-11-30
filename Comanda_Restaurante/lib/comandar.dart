@@ -1,10 +1,8 @@
-
 import 'package:material_ui/material_ui.dart';
 
 import 'comandar_controller.dart';
 import 'produto_grid.dart';
 import 'tema.dart';
-
 
 class TelaComandar extends StatefulWidget {
   const TelaComandar({super.key});
@@ -14,10 +12,9 @@ class TelaComandar extends StatefulWidget {
 }
 
 class _TelaComandarState extends State<TelaComandar> {
-  // Guarda o que o usuário digitou no campo da mesa.
+  final _comandaController = TextEditingController();
   final _mesaController = TextEditingController();
 
-  // Evita abrir duas comandas se tocarem no botão duas vezes seguidas.
   bool _abrindo = false;
 
   void _mostrarMensagem(String texto, {bool erro = false}) {
@@ -32,7 +29,12 @@ class _TelaComandarState extends State<TelaComandar> {
   Future<void> _abrir() async {
     if (_abrindo) return;
 
-    
+    final numeroComanda = int.tryParse(_comandaController.text.trim());
+    if (numeroComanda == null || numeroComanda <= 0) {
+      _mostrarMensagem('Digite um número de comanda válido.', erro: true);
+      return;
+    }
+
     final mesa = int.tryParse(_mesaController.text.trim());
     if (mesa == null || mesa <= 0) {
       _mostrarMensagem('Digite um número de mesa válido.', erro: true);
@@ -41,22 +43,32 @@ class _TelaComandarState extends State<TelaComandar> {
 
     _abrindo = true;
     final controller = ComandarController();
-    final jaExistia = await controller.abrirComanda(mesa);
+    final resultado = await controller.abrirComanda(
+      numeroComanda: numeroComanda,
+      mesa: mesa,
+    );
     _abrindo = false;
 
-    
     if (!mounted) {
       controller.dispose();
       return;
     }
 
+    if (resultado.status == StatusAbertura.comandaEmOutraMesa) {
+      controller.dispose();
+      _mostrarMensagem(
+        'A comanda nº $numeroComanda já está aberta na mesa ${resultado.mesaAtual}!',
+        erro: true,
+      );
+      return;
+    }
+
     _mostrarMensagem(
-      jaExistia
-          ? 'A mesa $mesa já tinha comanda aberta. Continuando nela.'
-          : 'Comanda aberta para a mesa $mesa.',
+      resultado.status == StatusAbertura.continuada
+          ? 'Comanda nº $numeroComanda (Mesa $mesa) já estava aberta. Continuando nela.'
+          : 'Comanda nº $numeroComanda aberta para a mesa $mesa.',
     );
 
-    
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -64,12 +76,12 @@ class _TelaComandarState extends State<TelaComandar> {
       ),
     );
 
-    
     controller.dispose();
   }
 
   @override
   void dispose() {
+    _comandaController.dispose();
     _mesaController.dispose();
     super.dispose();
   }
@@ -90,9 +102,19 @@ class _TelaComandarState extends State<TelaComandar> {
                 const Icon(Icons.table_restaurant, size: 64, color: azul),
                 const SizedBox(height: 24),
                 TextField(
+                  controller: _comandaController,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Número da comanda (ex.: 101)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
                   controller: _mesaController,
                   keyboardType: TextInputType.number,
-                  onSubmitted: (_) => _abrir(), // Enter também abre
+                  onSubmitted: (_) => _abrir(),
                   decoration: const InputDecoration(
                     labelText: 'Número da mesa',
                     border: OutlineInputBorder(),
@@ -106,7 +128,7 @@ class _TelaComandarState extends State<TelaComandar> {
                   ),
                   onPressed: _abrir,
                   icon: const Icon(Icons.add),
-                  label: const Text('Abrir comanda'),
+                  label: const Text('Abrir / Continuar comanda'),
                 ),
               ],
             ),
@@ -117,9 +139,7 @@ class _TelaComandarState extends State<TelaComandar> {
   }
 }
 
-
 class TelaLancarPedido extends StatefulWidget {
-  // O controlador já vem com a comanda aberta (feito na tela 1).
   final ComandarController controller;
 
   const TelaLancarPedido({super.key, required this.controller});
@@ -129,7 +149,6 @@ class TelaLancarPedido extends StatefulWidget {
 }
 
 class _TelaLancarPedidoState extends State<TelaLancarPedido> {
-  
   late final List<String> _subgrupos;
 
   @override
@@ -138,7 +157,6 @@ class _TelaLancarPedidoState extends State<TelaLancarPedido> {
     _subgrupos = widget.controller.subgrupos();
   }
 
-  
   void _mostrarResumo() {
     final c = widget.controller;
     final comanda = c.comanda!;
@@ -186,7 +204,6 @@ class _TelaLancarPedidoState extends State<TelaLancarPedido> {
     final c = widget.controller;
     final titulo = 'Mesa ${c.comanda!.mesa} • Comanda nº ${c.numero}';
 
-    
     if (_subgrupos.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: Text(titulo)),
@@ -203,7 +220,6 @@ class _TelaLancarPedidoState extends State<TelaLancarPedido> {
       );
     }
 
-    
     return DefaultTabController(
       length: _subgrupos.length,
       child: Scaffold(
@@ -217,7 +233,6 @@ class _TelaLancarPedidoState extends State<TelaLancarPedido> {
             tabs: [for (final s in _subgrupos) Tab(text: s)],
           ),
         ),
-        
         body: ListenableBuilder(
           listenable: c,
           builder: (context, _) {
@@ -244,7 +259,6 @@ class _TelaLancarPedidoState extends State<TelaLancarPedido> {
     );
   }
 
-  
   Widget _barraResumo(ComandarController c) {
     return Material(
       elevation: 8,
